@@ -1,0 +1,50 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# PolicyPilot — Multi-Agent Regulatory Intelligence System
+# requirements.txt
+#
+# PROVIDER SETUP (100% FREE):
+#   LLM:        Google Gemini Flash (free tier: 1500 req/day, no card needed)
+#   Embeddings: sentence-transformers (runs locally, no API key, no cost ever)
+#
+# Get your free Google API key (no card) at: https://aistudio.google.com
+# Click "Get API key" → "Create API key" — takes 60 seconds.
+# ─────────────────────────────────────────────────────────────────────────────
+# Install everything with:  pip install -r requirements.txt
+
+# ── LLM & Orchestration ──────────────────────────────────────────────────────
+langchain==0.2.16                # Core LLM framework: chains, prompts, tools
+langchain-google-genai==1.0.10   # Google Gemini integration for LangChain
+langchain-community==0.2.16      # Community integrations
+langgraph==0.2.14                # Graph-based multi-agent orchestration (KEY library)
+google-generativeai==0.7.2       # Google Generative AI client
+
+# ── Embeddings (LOCAL — no API key needed) ────────────────────────────────────
+# CONCEPT: sentence-transformers runs embedding models directly on your CPU/GPU.
+# The model (~90MB) downloads once from HuggingFace and is cached locally.
+# all-MiniLM-L6-v2 produces 384-dim vectors — smaller than OpenAI's 1536 but
+# excellent quality for English regulatory text at zero ongoing cost.
+sentence-transformers==3.1.1     # Local embedding models (runs on CPU, no API needed)
+
+# ── Vector Database ───────────────────────────────────────────────────────────
+chromadb==0.5.5                  # Local vector database for semantic search
+
+# ── Sparse / Keyword Retrieval ────────────────────────────────────────────────
+rank-bm25==0.2.2                 # BM25 algorithm — classic IR keyword scoring
+
+# ── PDF Processing ────────────────────────────────────────────────────────────
+pdfplumber==0.11.4               # Extracts text from PDFs (better than PyPDF2)
+pypdf==4.3.1                     # Fallback PDF reader
+
+# ── API Layer ─────────────────────────────────────────────────────────────────
+fastapi==0.112.0                 # Modern async Python web framework
+uvicorn==0.30.5                  # ASGI server to run FastAPI
+pydantic==2.8.2                  # Data validation (used in FastAPI + LangChain)
+
+# ── UI ────────────────────────────────────────────────────────────────────────
+streamlit==1.37.0                # Rapid UI for AI apps
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+python-dotenv==1.0.1             # Load .env files (keeps API keys out of code)
+numpy==1.26.4                    # Array math (used in hybrid scoring + semantic diff)
+httpx==0.27.0                    # Async HTTP client (Streamlit → FastAPI)
+tenacity==8.5.0                  # Retry logic (essential for LLM API calls in prod)

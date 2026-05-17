@@ -1,0 +1,99 @@
+# ╔══════════════════════════════════════════════════════════════════════════════╗
+# ║  PolicyPilot — Docker Compose                                               ║
+# ╚══════════════════════════════════════════════════════════════════════════════╝
+#
+# CONCEPT: Docker Compose — Running Multi-Service Apps
+# ──────────────────────────────────────────────────────
+# PolicyPilot has two services that need to run simultaneously:
+#   1. FastAPI backend (API server on port 8000)
+#   2. Streamlit frontend (UI on port 8501)
+#
+# Compose orchestrates both containers so they:
+#   - Start in the right order (api first, then ui)
+#   - Share a volume for ChromaDB and BM25 persistence
+#   - Use the same .env file for secrets
+#   - Communicate over a private Docker network
+#
+# USAGE:
+#   # Build and start everything
+#   docker-compose up --build
+#
+#   # Start in background (detached mode)
+#   docker-compose up -d --build
+#
+#   # Watch logs
+#   docker-compose logs -f
+#
+#   # Stop everything
+#   docker-compose down
+#
+#   # Wipe all data (ChromaDB, BM25 index)
+#   docker-compose down -v
+#
+# INTERVIEW TALKING POINT:
+#   "I containerised the API and UI as separate Docker services using
+#   Compose. This mirrors how production systems deploy: separate
+#   containers for the API and UI, shared volumes for persistence,
+#   and environment-based configuration for secrets."
+
+version: "3.9"
+
+services:
+
+  # ── FastAPI Backend ─────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: policypilot-api
+    ports:
+      - "8000:8000"         # Host port : Container port
+    env_file:
+      - .env                 # Loads OPENAI_API_KEY and other secrets
+    environment:
+      - CHROMA_PERSIST_DIR=/data/chromadb
+      - CHROMA_COLLECTION_NAME=policy_documents
+    volumes:
+      - policypilot_data:/data     # Shared volume: ChromaDB + BM25 index
+      - ./data/raw:/data/raw       # Mount local PDFs into the container
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - policypilot_net
+
+  # ── Streamlit Frontend ──────────────────────────────────────────────────────
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    container_name: policypilot-ui
+    ports:
+      - "8501:8501"
+    environment:
+      # Tell the UI to reach the API via Docker's internal network
+      # (not localhost — that would be inside the UI container)
+      - API_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy   # Wait for API health check to pass
+    networks:
+      - policypilot_net
+
+# ── Shared Volumes ─────────────────────────────────────────────────────────
+# CONCEPT: Named volumes persist data between container restarts.
+# Without this, ChromaDB would be wiped every time the container restarts.
+volumes:
+  policypilot_data:
+    driver: local
+
+# ── Network ────────────────────────────────────────────────────────────────
+# CONCEPT: Docker bridge network allows containers to talk to each other
+# by service name (e.g., "api" resolves to the API container's IP).
+# Without this, containers would be isolated on separate networks.
+networks:
+  policypilot_net:
+    driver: bridge

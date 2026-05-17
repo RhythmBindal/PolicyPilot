@@ -1,0 +1,52 @@
+# ╔══════════════════════════════════════════════════════════════════════════════╗
+# ║  PolicyPilot — FastAPI Dockerfile                                           ║
+# ╚══════════════════════════════════════════════════════════════════════════════╝
+#
+# CONCEPT: Multi-stage Dockerfiles (advanced — mention if asked)
+# ────────────────────────────────────────────────────────────────
+# For production, use multi-stage builds:
+#   Stage 1 (builder): install all deps including dev tools
+#   Stage 2 (runtime): copy only the built artifacts, no dev tools
+# This reduces the final image size dramatically.
+#
+# For this demo, we use a single-stage build for simplicity.
+
+# Base image: slim Python (smaller than full Python image)
+FROM python:3.11-slim
+
+# CONCEPT: PYTHONDONTWRITEBYTECODE — don't create .pyc files in the container
+# PYTHONUNBUFFERED — force stdout/stderr to be unbuffered so logs appear immediately
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Install system dependencies (pdfplumber needs poppler for PDF parsing)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+# CONCEPT: Copy requirements BEFORE source code.
+# Docker caches each layer. If we copy requirements first, the heavy
+# pip install layer is cached and won't re-run if only source code changes.
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application source
+COPY src/ ./src/
+COPY scripts/ ./scripts/
+
+# Create data directories
+RUN mkdir -p /data/chromadb /data/processed /data/raw
+
+# Expose FastAPI port
+EXPOSE 8000
+
+# Health check: FastAPI serves /health
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Start the FastAPI server
+CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
